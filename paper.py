@@ -3,24 +3,29 @@ import os,json,time,urllib.request,datetime as dt
 import numpy as np,pandas as pd,yfinance as yf
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 N=5;SW_WIN=15;ENTRY_WIN=20;MAXHOLD=60;COST=0.0003;RR=2.0;BARS=1500
-MARKETS=[("BTC","30m"),("BTC","1h"),("GOLD","1h"),("GOLD","30m"),("NQ","1h")]  # NQ = control, no edge found
+MARKETS=[(a,tf) for a in("BTC","GOLD","NQ") for tf in("5m","15m","30m","1h","4h")]  # all combos; NQ had no edge in backtest
 def get(asset,tf):
+    df=_get(asset,tf)
+    if tf=="4h" and df.index.to_series().diff().median()<pd.Timedelta(hours=3):
+        df=df.resample("4h").agg({"open":"first","high":"max","low":"min","close":"last"}).dropna()
+    return df
+def _get(asset,tf):
     if asset=="BTC":
-        iv={"30m":"30m","1h":"1h"}[tf]
+        iv=tf
         d=None
         for host in("api.binance.com","data-api.binance.vision"):  # first is geo-blocked on US runners
             try:d=json.loads(urllib.request.urlopen(f"https://{host}/api/v3/klines?symbol=BTCUSDT&interval={iv}&limit={BARS}",timeout=20).read());break
             except Exception:pass
         if d is None:
-            df=yf.download("BTC-USD",period="59d" if tf=="30m" else "200d",interval=iv,progress=False,auto_adjust=False)
+            df=yf.download("BTC-USD",period="59d" if tf in("5m","15m","30m") else "200d",interval="60m" if tf in("1h","4h") else tf,progress=False,auto_adjust=False)
             df.columns=[c[0].lower() for c in df.columns];df=df[["open","high","low","close"]].dropna()
             df.index=df.index.tz_convert("UTC").tz_localize(None)
             return df.iloc[:-1]
         df=pd.DataFrame(d).iloc[:,:5];df.columns=["t","open","high","low","close"]
         df.index=pd.to_datetime(df.t,unit="ms");df=df.drop(columns="t").astype(float)
     else:
-        tk={"GOLD":"GC=F","NQ":"NQ=F"}[asset];iv={"30m":"30m","1h":"60m"}[tf]
-        df=yf.download(tk,period="59d" if tf=="30m" else "200d",interval=iv,progress=False,auto_adjust=False)
+        tk={"GOLD":"GC=F","NQ":"NQ=F"}[asset];iv="60m" if tf in("1h","4h") else tf
+        df=yf.download(tk,period="59d" if tf in("5m","15m","30m") else "200d",interval="60m" if tf in("1h","4h") else tf,progress=False,auto_adjust=False)
         df.columns=[c[0].lower() for c in df.columns];df=df[["open","high","low","close"]].dropna()
         df.index=df.index.tz_convert("UTC").tz_localize(None)
     return df.iloc[:-1]  # drop forming bar

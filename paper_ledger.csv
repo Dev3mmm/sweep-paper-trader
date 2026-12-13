@@ -1,0 +1,3 @@
+market,tf,fill_time,side,entry,stop,target,status,R
+BTC,5m,2026-12-13 08:10:00,long,48537.96,48268.06,49077.76,closed,-1.054
+BTC,5m,2026-12-13 04:40:00,short,48033.38,48145.33,47809.47999999999,closed,-0.871
